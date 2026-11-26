@@ -65,6 +65,8 @@
     if (!tools) return;
     if (mqPhone.matches && topIn) { if (chip.parentNode !== topIn) topIn.appendChild(chip); topIn.classList.add('pw-r2'); }
     else { if (chip.parentNode !== tools) tools.appendChild(chip); if (topIn) topIn.classList.remove('pw-r2'); }
+    /* 판을 연 채 돌리면 칩이 옮겨진 뒤 자리로 판을 다시 맞춤(resize 가 칩 옮기기보다 먼저 올 수 있음) */
+    if (typeof place === 'function') place();
   }
   if (tools) seat(); else { chip.classList.add('pw-float'); doc.body.appendChild(chip); }
   if (mqPhone.addEventListener) mqPhone.addEventListener('change', seat); else if (mqPhone.addListener) mqPhone.addListener(seat);
@@ -159,11 +161,11 @@
         meter(p.done, p.total, '큰 사진', pad(p.done, 3) + ' / ' + pad(p.total, 3) + (p.bytes && p.total ? ' · ' + mb(p.bytes * p.done / p.total) + ' / ' + mb(p.bytes) : ''), 'wait');
     } else {
       var ready = s.sw === 'ready';
-      var again = p.failed > 0 && p.done > 0;
+      var again = p.failed > 0; /* 한 장도 못 받은 꼴(연결은 됐는데 인터넷이 안 됨)도 알림 */
       head = again ? '사진 ' + p.failed + '장 못 받음' : '사진까지 저장';
       var sub = !ready
         ? (s.sw === 'unsupported' ? '이 브라우저에서는 쓸 수 없어요.' : '기본 파일 저장이 끝나면 누를 수 있어요.')
-        : again ? '인터넷이 될 때 다시 누르면 빠진 사진만 받습니다.'
+        : again ? (p.done > 0 ? '인터넷이 될 때 다시 누르면 빠진 사진만 받습니다.' : '한 장도 못 받았어요. 인터넷이 되는지 확인하고 다시 눌러 주세요.')
         : '지금은 작은 사진만 있어요. 큰 사진' + (cnt ? ' <b>' + cnt + '</b>' : '') + '까지 받아 두면 확대도 인터넷 없이 됩니다. 와이파이에서 권장.';
       body = '<p class="pw-s">' + sub + (local.photoErr ? ' <b>' + esc(local.photoErr) + '</b>' : '') + '</p>' +
         '<div class="pw-act"><button type="button" class="pw-btn ' + (again ? '' : 'pri ') + 'wide" data-pw="photos"' + (ready && s.online !== false ? '' : ' disabled') + '>' +
@@ -207,7 +209,8 @@
   }
 
   function place() {
-    if (panel.hidden || window.matchMedia('(max-width:560px)').matches) return;
+    if (!panel || panel.hidden) return;
+    if (window.matchMedia('(max-width:560px)').matches) { panel.style.top = panel.style.right = panel.style.maxHeight = ''; return; } /* 폰 = 아래 판(css) */
     var r = chip.getBoundingClientRect();
     panel.style.top = Math.round(r.bottom + 8) + 'px';
     panel.style.right = Math.max(12, Math.round(window.innerWidth - r.right)) + 'px';

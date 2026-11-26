@@ -8,7 +8,7 @@
  *   applyUpdate() → 기다리는 새 판으로 바꾸고 새로 고침 */
 (function () {
   'use strict';
-  var BUILD = {"version":"a57f325ba6","photos":165,"photoBytes":36054264} || { version: 'dev', photos: 0, photoBytes: 0 };
+  var BUILD = {"version":"95c4135436","photos":165,"photoBytes":36054264} || { version: 'dev', photos: 0, photoBytes: 0 };
   var LS = 'magam-dogam.pwa';
   var nav = navigator;
   var supported = 'serviceWorker' in nav && window.isSecureContext;
@@ -129,12 +129,16 @@
     });
     nav.serviceWorker.addEventListener('controllerchange', function () {
       if (wantReload && !reloading) { reloading = true; location.reload(); return; }
+      /* 강제 새로 고침 뒤 맡겨진 창: 기다리는 새 판이 있으면 띠를 띄움 */
+      if (reg && reg.waiting && nav.serviceWorker.controller) set({ update: true });
       syncStatus().then(afterReady);
     });
     nav.serviceWorker.register('./sw.js', { scope: './' }).then(function (r) {
       reg = r;
       watchWaiting(r);
       if (nav.serviceWorker.controller) syncStatus().then(afterReady);
+      /* 이미 켜진 서비스 워커가 있는데 이 창을 안 맡음(강제 새로 고침) → 맡아 달라고 함 → controllerchange 로 이어짐 */
+      else if (r.active) { try { r.active.postMessage({ type: 'CLAIM' }); } catch (_) {} }
       /* 다시 보일 때 새 판 확인 (1분에 한 번까지) */
       var lastCheck = Date.now();
       document.addEventListener('visibilitychange', function () {
@@ -174,7 +178,9 @@
       return fetch(u, font ? { mode: 'cors', credentials: 'omit' } : { credentials: 'same-origin' })
         .then(function (r) { return r.arrayBuffer(); }).catch(function () {}).then(one);
     }
-    Promise.all([one(), one(), one(), one()]).then(syncStatus);
+    /* 글꼴 파일은 크롬이 자원 목록에 안 올림 → 사이트 글자가 든 글꼴 조각(약 390개 · 5.5MB)을 여기서 저장
+     * → 「모두 저장」 전에 끊고 열어도 어느 화면이든 글꼴이 붙음 */
+    Promise.all([one(), one(), one(), one()]).then(function () { return cacheFonts(); }).then(syncStatus);
   }
 
   /* ---------- 약속 함수 ---------- */
@@ -225,7 +231,7 @@
       }
       var lanes = [];
       for (var k = 0; k < 4; k++) lanes.push(one());
-      return Promise.all(lanes).then(cacheFonts).then(function () { return syncStatus(); }).then(function (s2) {
+      return Promise.all(lanes).then(function () { return cacheFonts(); }).then(function () { return syncStatus(); }).then(function (s2) {
         var p = s2 ? s2.photos : state.photos;
         return { done: p.done, total: p.total, failed: failed };
       });
