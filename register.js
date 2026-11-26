@@ -8,7 +8,7 @@
  *   applyUpdate() → 기다리는 새 판으로 바꾸고 새로 고침 */
 (function () {
   'use strict';
-  var BUILD = {"version":"7ae6cb6a41","photos":165,"photoBytes":36054264} || { version: 'dev', photos: 0, photoBytes: 0 };
+  var BUILD = {"version":"a57f325ba6","photos":165,"photoBytes":36054264} || { version: 'dev', photos: 0, photoBytes: 0 };
   var LS = 'magam-dogam.pwa';
   var nav = navigator;
   var supported = 'serviceWorker' in nav && window.isSecureContext;

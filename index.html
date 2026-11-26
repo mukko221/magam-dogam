@@ -104,6 +104,8 @@ p{margin:0}
 @media (max-width:560px){
   .tools{min-width:0;gap:8px}
   .search{flex:1;min-width:0;position:static}
+  /* 찾기 칸이 static 이라 돋보기(absolute)가 머리줄 왼쪽 위로 튐 → 제자리(정적 위치) + 같은 띄움 */
+  .search svg{left:auto;top:auto;margin:11px 0 0 10px}
   .search input{width:100%;padding-right:10px}
   /* 좁은 폭: 찾기 칸이 오른쪽 끝에 붙어 있어 right:0 상자가 왼쪽 화면 밖으로 밀림 → 머리줄(.top) 기준 좌우 여백에 맞춤 */
   .sres{left:max(var(--gut),env(safe-area-inset-left,0px));right:max(var(--gut),env(safe-area-inset-right,0px));width:auto;top:calc(100% + 6px)}

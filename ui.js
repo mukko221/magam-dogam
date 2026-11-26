@@ -56,9 +56,18 @@
   chip.setAttribute('aria-haspopup', 'dialog');
   chip.setAttribute('aria-expanded', 'false');
   chip.setAttribute('aria-controls', 'pwPanel');
-  chip.innerHTML = '<span class="pw-dot" aria-hidden="true"></span><span class="pw-chip-t">앱</span><span class="pw-chip-tag" hidden></span><span class="pw-chip-run" hidden><i></i></span>';
+  chip.innerHTML = '<span class="pw-chip-in"><span class="pw-dot" aria-hidden="true"></span><span class="pw-chip-t">앱</span><span class="pw-chip-tag" hidden></span><span class="pw-chip-run" hidden><i></i></span></span>';
   var tools = doc.querySelector('.top .tools');
-  if (tools) tools.appendChild(chip); else { chip.classList.add('pw-float'); doc.body.appendChild(chip); }
+  var topIn = tools && tools.parentElement && tools.parentElement.classList.contains('top-in') ? tools.parentElement : null;
+  var mqPhone = window.matchMedia('(max-width:560px)');
+  /* PC·태블릿 = 찾기 줄 끝(.tools) · 폰 = 메뉴 줄 끝(머리줄 둘째 줄 오른쪽 칸) — 찾기 칸 너비를 안 뺏음 */
+  function seat() {
+    if (!tools) return;
+    if (mqPhone.matches && topIn) { if (chip.parentNode !== topIn) topIn.appendChild(chip); topIn.classList.add('pw-r2'); }
+    else { if (chip.parentNode !== tools) tools.appendChild(chip); if (topIn) topIn.classList.remove('pw-r2'); }
+  }
+  if (tools) seat(); else { chip.classList.add('pw-float'); doc.body.appendChild(chip); }
+  if (mqPhone.addEventListener) mqPhone.addEventListener('change', seat); else if (mqPhone.addListener) mqPhone.addListener(seat);
 
   function paintChip(s) {
     var d = chip.querySelector('.pw-dot'); d.setAttribute('data-s', dotState(s));
@@ -266,7 +275,17 @@
   dock.className = 'pw-dock';
   dock.setAttribute('role', 'status'); dock.setAttribute('aria-live', 'polite');
   doc.body.appendChild(dock);
-  var bandUpd = null, bandOff = null, foldT = 0, backT = 0, updLater = false;
+  var bandUpd = null, bandOff = null, bandIns = null, foldT = 0, backT = 0, updLater = false, insT = 0, insGone = false;
+
+  /* 설치 띠 「×」 기억 — 다시 안 띄움 */
+  var UIKEY = 'magam-dogam.ui';
+  function uiGet() { try { return JSON.parse(localStorage.getItem(UIKEY) || '{}') || {}; } catch (e) { return {}; } }
+  function uiSet(k, v) { try { var o = uiGet(); o[k] = v; localStorage.setItem(UIKEY, JSON.stringify(o)); } catch (e) { /* 저장 못 해도 이번엔 닫힘 */ } }
+  /* 차례: 인터넷 없음 > 새 판 > 설치 — 앞의 둘이 떠 있으면 설치 띠는 기다림(한 번에 하나만) */
+  function wantInstall(s) {
+    return mqPhone.matches && !insGone && (s.canInstall || s.ios) && !s.installed && local.installMsg !== 'accepted' &&
+      s.online !== false && !(s.update && !updLater) && !bandOff && !uiGet().installBand;
+  }
 
   function band(k, html) {
     var b = doc.createElement('div'); b.className = 'pw-band'; b.setAttribute('data-k', k); b.innerHTML = html; return b;
@@ -296,7 +315,20 @@
       clearTimeout(foldT);
       var nb = band('back', '<span class="pw-dot" aria-hidden="true"></span><span class="pw-band-t">다시 연결됨</span>');
       dock.replaceChild(nb, bandOff); bandOff = nb;
-      backT = setTimeout(function () { if (bandOff) { bandOff.remove(); bandOff = null; } }, 2400);
+      backT = setTimeout(function () { if (bandOff) { bandOff.remove(); bandOff = null; } paintBands(S(), S()); }, 2400);
+    }
+
+    /* 설치 권유(폰 · 크롬 자체 안내 대신 한 번) */
+    if (wantInstall(s)) {
+      if (!bandIns && !insT) insT = setTimeout(function () {
+        insT = 0; if (!wantInstall(S()) || bandIns) return;
+        bandIns = band('ins', '<span class="pw-mk" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="pw-band-t">홈 화면에 두면 인터넷 없이도 열려요</span>' +
+          '<button type="button" class="pw-band-b" data-pw="ins">설치</button><button type="button" class="pw-band-x" data-pw="insx" aria-label="다시 안 보기">' + IC.x + '</button>');
+        dock.appendChild(bandIns); lift();
+      }, 1200);
+    } else {
+      if (insT) { clearTimeout(insT); insT = 0; }
+      if (bandIns) { bandIns.remove(); bandIns = null; }
     }
     lift();
   }
@@ -306,6 +338,16 @@
       var k = b.getAttribute('data-pw');
       if (k === 'apply') { b.disabled = true; b.textContent = '바꾸는 중…'; try { P.applyUpdate(); } catch (e) { location.reload(); } }
       else if (k === 'later') { updLater = true; paintBands(S(), S()); }
+      else if (k === 'insx') { uiSet('installBand', 'off'); insGone = true; paintBands(S(), S()); }
+      else if (k === 'ins') {
+        var s0 = S();
+        if (s0.canInstall) {
+          b.disabled = true;
+          Promise.resolve().then(function () { return P.install(); }).then(function (r) {
+            if (r === 'accepted') { local.installMsg = 'accepted'; insGone = true; } else b.disabled = false;
+          }, function () { b.disabled = false; }).then(function () { paintAll(S()); });
+        } else { open(); } /* iOS = 판의 「공유 → 홈 화면에 추가」 안내 */
+      }
       return;
     }
     if (ev.target.closest('.pw-band[data-k="off"]')) open();

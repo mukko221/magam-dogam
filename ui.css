@@ -7,6 +7,7 @@
 .pw-chip{position:relative;display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 11px 0 10px;border:1px solid var(--line-2);border-radius:2px;background:var(--paper);font:500 13px/1 var(--f-sans);color:var(--ink);cursor:pointer;white-space:nowrap;flex:none;overflow:hidden;-webkit-tap-highlight-color:transparent}
 .pw-chip:hover{border-color:var(--ink-2)}
 .pw-chip[aria-expanded="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.pw-chip-in{display:contents}
 .pw-chip-t{letter-spacing:.01em}
 .pw-chip-tag{font:500 9.5px/1 var(--f-mono);letter-spacing:.1em;padding:3px 4px 2px;border-radius:1px;background:var(--bg-2);color:var(--ink-2);margin-left:-1px}
 .pw-chip-tag[data-t="new"]{background:var(--accent);color:var(--accent-ink)}
@@ -112,11 +113,25 @@
 .pw-band[data-k="off"].pw-fold{max-width:108px;min-height:30px;padding:4px 10px 4px 9px;font:500 10.5px/1 var(--f-mono);letter-spacing:.1em;gap:7px}
 .pw-band[data-k="off"].pw-fold .pw-band-s{display:none}
 .pw-band[data-k="back"] .pw-dot{background:var(--accent);box-shadow:none}
+/* 설치 띠 — 머리 표식(.mark-sw) 네 낱장 */
+.pw-mk{display:grid;grid-template-columns:repeat(2,6px);gap:1.5px;flex:none}
+.pw-mk i{width:6px;height:6px;display:block}
+.pw-mk i:nth-child(1){background:#8C877C}.pw-mk i:nth-child(2){background:#A0522D}.pw-mk i:nth-child(3){background:#5E6670}.pw-mk i:nth-child(4){background:#9A7B54}
+.pw-band[data-k="ins"] .pw-band-t{white-space:normal}
 
 /* ── 폰: 판은 아래에서 올라오는 시트 ─────────────────────── */
 @media (max-width:560px){
-  .pw-chip{padding:0 8px;gap:5px}
-  /* 폰: NEW·OFF 글은 빼고 모서리 낱장으로 — 칩 폭이 안 늘어 찾기 칸을 안 밀어냄 */
+  /* 폰: 칩은 머리줄 둘째 줄(메뉴 줄) 오른쪽 칸에 붙박이 → 첫 줄 찾기 칸은 원본 너비 그대로.
+     원본 ≤1080 grid("mark tools" / "nav nav")를 이 클래스가 붙었을 때만 3칸으로 — 원본보다 높은 선택자 */
+  .top .top-in.pw-r2{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"mark tools tools" "nav nav pwchip"}
+  .top .top-in.pw-r2>.pw-chip{grid-area:pwchip;align-self:center;height:44px;min-width:44px;margin:-3px -6px -3px -2px;padding:0 6px 0 11px;border:0;background:transparent;box-shadow:none;overflow:visible}
+  .top .top-in.pw-r2>.pw-chip::before{content:"";position:absolute;left:0;top:50%;width:1px;height:22px;margin-top:-11px;background:var(--line-2)}
+  .top .top-in.pw-r2>.pw-chip .pw-chip-in{position:relative;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 10px 0 9px;border:1px solid var(--line-2);border-radius:2px;background:var(--paper);overflow:hidden}
+  .top .top-in.pw-r2>.pw-chip:hover .pw-chip-in{border-color:var(--ink-2)}
+  .top .top-in.pw-r2>.pw-chip[aria-expanded="true"] .pw-chip-in{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+  .top .top-in.pw-r2>.pw-chip:focus-visible{outline:0}
+  .top .top-in.pw-r2>.pw-chip:focus-visible .pw-chip-in{outline:2px solid var(--accent);outline-offset:2px}
+  /* NEW·OFF 글은 빼고 모서리 낱장으로 */
   .pw-chip-tag{position:absolute;top:3px;right:3px;width:6px;height:6px;padding:0;margin:0;font-size:0;line-height:0;border-radius:0}
   .pw-catch{background:var(--scrim);animation:pw-fade .22s both}
   @keyframes pw-fade{from{opacity:0}to{opacity:1}}
@@ -132,4 +147,3 @@
   .pw-dock .pw-band[data-k="off"].pw-fold{align-self:flex-start}
   .pw-band-t{flex:1}
 }
-@media (max-width:360px){.pw-chip-t{display:none}.pw-chip{padding:0 10px}}
