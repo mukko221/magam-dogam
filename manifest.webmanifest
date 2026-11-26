@@ -1,0 +1,26 @@
+{
+  "id": "./",
+  "name": "건물 마감재 도감",
+  "short_name": "마감재 도감",
+  "description": "외벽·내장 마감재를 사진으로 보고, 가리고, 맞히며 익히는 임장용 도감. 인터넷 없이도 열립니다.",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F1F2EF",
+  "theme_color": "#F1F2EF",
+  "categories": ["education", "reference", "books"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "돌 이름 사전", "short_name": "돌 이름", "description": "석재 이름을 사진·색으로 찾는 사전", "url": "./#stones", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "도감", "short_name": "도감", "description": "마감재를 갈래별 견본으로 보기", "url": "./#dogam", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "임장", "short_name": "임장", "description": "임장 체크 — 현장에서 볼 것", "url": "./#imjang", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+  ]
+}
