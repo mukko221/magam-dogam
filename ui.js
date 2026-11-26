@@ -132,7 +132,7 @@
       body = '<p class="pw-s">이 브라우저는 저장해 두고 보기를 지원하지 않아요. 크롬·사파리 최신판에서 열어 주세요.</p>';
     } else if (s.sw === 'error') {
       head = '인터넷 없이 보기 <span class="pw-ok" data-t="bad">실패</span>';
-      body = '<p class="pw-s">기본 파일을 저장하지 못했어요. 인터넷이 될 때 새로 고침하면 다시 받습니다.</p>' +
+      body = '<p class="pw-s">' + (s.storageFull ? '기기 저장 공간이 모자라 기본 파일을 못 담았어요. 공간을 비운 뒤 새로 고침해 주세요.' : '기본 파일을 저장하지 못했어요. 인터넷이 될 때 새로 고침하면 다시 받습니다.') + '</p>' +
         '<div class="pw-act"><button type="button" class="pw-btn sm" data-pw="reload">' + IC.redo + '새로 고침</button></div>';
     } else if (s.sw === 'ready') {
       done = true;
@@ -165,6 +165,7 @@
       head = again ? '사진 ' + p.failed + '장 못 받음' : '사진까지 저장';
       var sub = !ready
         ? (s.sw === 'unsupported' ? '이 브라우저에서는 쓸 수 없어요.' : '기본 파일 저장이 끝나면 누를 수 있어요.')
+        : again && s.storageFull ? '기기 저장 공간이 모자라 ' + p.failed + '장을 못 담았어요. 공간을 비운 뒤 다시 누르면 빠진 사진만 받습니다.'
         : again ? (p.done > 0 ? '인터넷이 될 때 다시 누르면 빠진 사진만 받습니다.' : '한 장도 못 받았어요. 인터넷이 되는지 확인하고 다시 눌러 주세요.')
         : '지금은 작은 사진만 있어요. 큰 사진' + (cnt ? ' <b>' + cnt + '</b>' : '') + '까지 받아 두면 확대도 인터넷 없이 됩니다. 와이파이에서 권장.';
       body = '<p class="pw-s">' + sub + (local.photoErr ? ' <b>' + esc(local.photoErr) + '</b>' : '') + '</p>' +
@@ -302,6 +303,8 @@
         dock.appendChild(bandUpd);
       }
     } else if (bandUpd) { bandUpd.remove(); bandUpd = null; }
+    /* 「바꾸기」 눌렀는데 다른 창(옛 판)이 저장 중이라 새 판이 아직 못 켜짐 */
+    if (bandUpd && s.updateWait) { var bt = bandUpd.querySelector('.pw-band-t'); if (bt) bt.textContent = '다른 창이 쓰는 중 · 곧 바뀌어요(길면 5분)'; }
     if (!s.update) updLater = false;
 
     /* 인터넷 */

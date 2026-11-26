@@ -8,7 +8,7 @@
  *   applyUpdate() → 기다리는 새 판으로 바꾸고 새로 고침 */
 (function () {
   'use strict';
-  var BUILD = {"version":"95c4135436","photos":165,"photoBytes":36054264} || { version: 'dev', photos: 0, photoBytes: 0 };
+  var BUILD = {"version":"6965055d95","photos":165,"photoBytes":36054264} || { version: 'dev', photos: 0, photoBytes: 0 };
   var LS = 'magam-dogam.pwa';
   var nav = navigator;
   var supported = 'serviceWorker' in nav && window.isSecureContext;
@@ -26,6 +26,8 @@
     installed: !!((mq && mq.matches) || nav.standalone === true),
     ios: /iPad|iPhone|iPod/.test(ua) || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1),
     storage: null,
+    storageFull: false, /* 기기 저장 공간이 모자라 못 담음(기본 파일·사진) */
+    updateWait: false,  /* 「바꾸기」를 눌렀는데 다른 창의 옛 판 일이 끝나기를 기다리는 중 */
     version: BUILD.version
   };
 
@@ -57,7 +59,12 @@
   }
 
   /* ---------- 연결 · 설치 상태 ---------- */
-  window.addEventListener('online', function () { set({ online: true }); });
+  window.addEventListener('online', function () {
+    set({ online: true });
+    /* 인터넷이 돌아옴 → 빠진 기본 파일 다시 채우기 · 덜 받은 글꼴 이어 받기 */
+    if (supported && nav.serviceWorker.controller) syncStatus().then(afterReady);
+    if (readyOnce && needFonts()) cacheFonts();
+  });
   window.addEventListener('offline', function () { set({ online: false }); });
   var deferred = null;
   window.addEventListener('beforeinstallprompt', function (e) {
@@ -96,11 +103,28 @@
   }
 
   var missing = [];
+  var repairing = false;
+  /* 맡은 서비스 워커가 있는데 기본 파일이 빠짐(저장본만 지워짐) → 다시 채워 달라고 함 */
+  function repair() {
+    var w = nav.serviceWorker.controller;
+    if (repairing || !w || state.online === false) return;
+    repairing = true;
+    var ch = new MessageChannel();
+    ch.port1.onmessage = function (e) {
+      repairing = false;
+      var r = e.data || {};
+      if (r.quota) set({ storageFull: true });
+      if (r.ok) syncStatus().then(afterReady); else set({ sw: 'error' });
+    };
+    setTimeout(function () { repairing = false; }, 300000);
+    try { w.postMessage({ type: 'PRECACHE' }, [ch.port2]); } catch (_) { repairing = false; }
+  }
   function syncStatus() {
     var w = nav.serviceWorker.controller || (reg && reg.active);
     return ask(w).then(function (s) {
       if (!s) return null;
       missing = s.missingPhotos || [];
+      if (nav.serviceWorker.controller && s.precache.done < s.precache.total) repair();
       var p = { precache: { done: s.precache.done, total: s.precache.total },
         photos: { done: s.photos.done, total: s.photos.total, bytes: s.photos.bytes } };
       if (s.version) p.version = s.version;
@@ -125,7 +149,8 @@
   function start() {
     nav.serviceWorker.addEventListener('message', function (e) {
       var d = e.data || {};
-      if (d.type === 'precache' && !nav.serviceWorker.controller) set({ precache: { done: d.done, total: d.total } });
+      if (d.type === 'precache' && (!nav.serviceWorker.controller || repairing)) set({ precache: { done: d.done, total: d.total } });
+      if (d.type === 'quota') set({ storageFull: true });
     });
     nav.serviceWorker.addEventListener('controllerchange', function () {
       if (wantReload && !reloading) { reloading = true; location.reload(); return; }
@@ -156,6 +181,8 @@
     readyOnce = true;
     refreshStorage();
     if (!hadController) warmFirstVisit();
+    /* 첫 방문 글꼴 저장이 끊겼거나(창 닫힘·인터넷 끊김) 첫 방문 저장이 없던 앞 판에서 올라옴 → 이 판에서 한 번 다 채움 */
+    else if (needFonts() && state.online) cacheFonts();
     /* 「큰 사진 모두 저장」을 켰던 사람이면, 새 판에서 바뀐 사진만 다시 받음 */
     if (ls(true).allPhotos && missing.length && state.online) cacheAllPhotos();
   }
@@ -194,16 +221,25 @@
     }).catch(function () { return 'unavailable'; });
   }
 
-  /* 글꼴 조각도 같이 저장 → 인터넷 없이도 처음 보는 화면 글자가 같은 글꼴로 */
+  /* 글꼴 조각도 같이 저장 → 인터넷 없이도 처음 보는 화면 글자가 같은 글꼴로
+   * 다 받으면(못 받은 것 0) 이 판 이름을 적어 둠 → 안 적혔으면 다음 열기에서 다시(받은 것은 건너뜀) */
+  var fontsP = null;
+  function needFonts() { return ls(true).fontsFor !== BUILD.version; }
   function cacheFonts() {
-    return new Promise(function (resolve) {
+    if (fontsP) return fontsP;
+    fontsP = new Promise(function (resolve) {
       var w = nav.serviceWorker.controller;
       if (!w) return resolve(null);
       var ch = new MessageChannel();
       var t = setTimeout(function () { resolve(null); }, 180000);
       ch.port1.onmessage = function (e) { clearTimeout(t); resolve(e.data); };
       try { w.postMessage({ type: 'CACHE_FONTS' }, [ch.port2]); } catch (_) { clearTimeout(t); resolve(null); }
+    }).then(function (r) {
+      fontsP = null;
+      if (r && r.type === 'fonts' && r.total > 0 && r.failed === 0) { var o = ls(true); o.fontsFor = BUILD.version; ls(false, o); }
+      return r;
     });
+    return fontsP;
   }
 
   var running = null;
@@ -217,8 +253,11 @@
       nav.storage.persist().then(refreshStorage).catch(function () {});
     }
     set({ photos: { running: true, failed: 0 } });
+    set({ storageFull: false });
+    var q0 = 0;
     running = syncStatus().then(function (s) {
       var list = (s && s.missingPhotos) || [];
+      q0 = (s && s.quotaHits) || 0;
       var failed = 0, i = 0;
       function one() {
         if (i >= list.length) return Promise.resolve();
@@ -233,7 +272,9 @@
       for (var k = 0; k < 4; k++) lanes.push(one());
       return Promise.all(lanes).then(function () { return cacheFonts(); }).then(function () { return syncStatus(); }).then(function (s2) {
         var p = s2 ? s2.photos : state.photos;
-        return { done: p.done, total: p.total, failed: failed };
+        /* 받기는 됐는데 저장이 안 된 사진(기기 공간 모자람) → 「못 받음」에 셈 · 까닭도 남김 */
+        if (s2 && (s2.quotaHits || 0) > q0) set({ storageFull: true });
+        return { done: p.done, total: p.total, failed: Math.max(failed, p.total - p.done) };
       });
     }).then(function (r) {
       set({ photos: { running: false, failed: r.failed } });
@@ -249,14 +290,20 @@
   }
 
   function applyUpdate() {
-    if (reg && reg.waiting) {
-      wantReload = true;
-      reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-      /* controllerchange 가 안 오면 3초 뒤 그냥 새로 고침 */
-      setTimeout(function () { if (!reloading) { reloading = true; location.reload(); } }, 3000);
-    } else {
-      location.reload();
-    }
+    var w = reg && reg.waiting;
+    if (!w) { location.reload(); return; }
+    wantReload = true;
+    w.postMessage({ type: 'SKIP_WAITING' });
+    /* 다른 창(옛 판)이 사진·글꼴을 저장하는 중이면 크롬이 새 판 켜기를 그 일 끝날 때까지 미룸
+     * → 3초 만에 새로 고침하면 옛 판으로 다시 열림. 새 판이 실제로 켜질 때까지 기다림(3초 넘으면 띠에 말함 · 크롬은 늦어도 5분 뒤엔 켬 → 6분 넘으면 그냥 새로 고침) */
+    var t0 = Date.now();
+    (function poll() {
+      if (reloading) return;
+      var gone = w.state === 'activated' || w.state === 'redundant' || (reg.waiting && reg.waiting !== w);
+      if (gone || Date.now() - t0 > 360000) { reloading = true; location.reload(); return; }
+      if (Date.now() - t0 > 3000 && !state.updateWait) set({ updateWait: true });
+      setTimeout(poll, 1000);
+    })();
   }
 
   window.__pwa = {
